@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>E-Learning: Phản ứng Kim Loại Kiềm</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* --- 1. CSS GIAO DIỆN CHUNG --- */
+        :root {
+            --bg-dark: #1a1a2e; --panel-bg: #16213e; --border: #0f3460;
+            --highlight: #e94560; --text: #eaeaea; --success: #00ff00;
+            --cell-size: 40px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: var(--bg-dark); height: 100vh; overflow: hidden; color: var(--text); display: flex; flex-direction: column; }
+
+        .main-container { display: flex; height: 100%; padding: 10px; gap: 10px; }
+        .panel {
+            border-radius: 12px; padding: 15px; display: flex; flex-direction: column;
+            background: var(--panel-bg); border: 2px solid var(--border);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); overflow: hidden;
+            position: relative;
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--highlight); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d6334c; }
+
+        /* --- MÀN HÌNH ĐĂNG NHẬP CHUYÊN NGHIỆP --- */
+        #login-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            z-index: 9999; display: flex; justify-content: center; align-items: center;
+        }
+        .login-box {
+            background: rgba(26, 26, 46, 0.95); border: 2px solid var(--highlight);
+            padding: 40px 30px; border-radius: 15px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            width: 90%; max-width: 450px;
+        }
+        .login-box i.fa-atom { font-size: 60px; color: cyan; margin-bottom: 20px; animation: spin 4s linear infinite; }
+        .login-box h2 { color: yellow; margin-bottom: 10px; border-bottom: none; font-size: 1.5em;}
+        .login-box p { color: #ccc; margin-bottom: 20px; font-size: 1.1em; }
+        .login-box input {
+            width: 100%; padding: 15px; margin: 10px 0; border-radius: 8px; border: 1px solid #555; 
+            background: #111; color: #fff; font-size: 1.1em; outline: none; transition: 0.3s;
+        }
+        .login-box input:focus { border-color: var(--highlight); box-shadow: 0 0 10px rgba(233, 69, 96, 0.5); }
+        .login-box button {
+            background: var(--highlight); color: #fff; border: none; padding: 15px; font-size: 1.2em; 
+            font-weight: bold; border-radius: 8px; cursor: pointer; margin-top: 15px; width: 100%; transition: 0.3s;
+        }
+        .login-box button:hover { background: #d6334c; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(233, 69, 96, 0.4); }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* --- 2. MENU --- */
+        .col-left { flex: 1; max-width: 250px; min-width: 200px; transition: all 0.3s ease; overflow-y: auto; }
+        .menu-btn {
+            background: #2a2a4e; padding: 12px; margin-bottom: 8px; border-radius: 8px;
+            cursor: pointer; border-left: 5px solid transparent; transition: 0.3s; font-weight: bold; display: flex; align-items: center;
+        }
+        .menu-btn:hover, .menu-btn.active { background: #3a3a6e; border-left-color: var(--highlight); color: #fff; }
+        .menu-icon { margin-right: 10px; width: 25px; text-align: center; color: var(--highlight); }
+
+        /* --- 3. MÀN HÌNH CHÍNH --- */
+        .col-center { flex: 3; position: relative; display: flex; flex-direction: column; transition: all 0.3s ease; }
+        .screen { display: none; flex: 1; animation: fadeIn 0.4s ease; overflow-y: hidden; padding-right: 0; flex-direction: column;}
+        .screen:not(.active) { display: none !important; }
+        .screen.active { display: flex !important; }
+        
+        #lab.screen { height: 100%; padding: 0; overflow: hidden; background: #000; border-radius: 10px; }
+        .scroll-content { overflow-y: auto; padding-right: 5px; flex: 1; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        h2 { text-align: center; color: var(--highlight); margin-bottom: 10px; text-transform: uppercase; border-bottom: 1px dashed #555; padding-bottom: 10px; flex-shrink: 0; }
+        
+        /* --- 4. CỘT PHẢI --- */
+        .col-right { flex: 1; max-width: 280px; background: #111; border-color: #333; min-width: 220px; transition: all 0.3s ease; overflow-y: auto; }
+        .btn-action { width: 100%; padding: 12px; margin-top: 15px; background: var(--highlight); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 1.1em; transition: 0.2s;}
+        .btn-action:hover:not(:disabled) { filter: brightness(1.2); transform: scale(1.02); }
+        .btn-action:disabled { opacity: 0.5; cursor: not-allowed; background: #555; }
+
+        /* --- 5. APP FRAME & WIDGETS --- */
+        .lab-header { position: absolute; top: 10px; left: 10px; z-index: 100; }
+        .lab-back-btn {
+            background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.3); color: white; 
+            padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; display: flex; align-items: center; gap: 5px; backdrop-filter: blur(5px); transition: 0.3s;
+        }
+        .lab-back-btn:hover { background: var(--highlight); border-color: var(--highlight); }
+
+        .lab-instruction {
+            position: absolute; top: 10px; right: 10px; z-index: 100;
+            background: rgba(0, 0, 0, 0.85); color: #fff; padding: 15px; border-radius: 8px;
+            border: 1px solid var(--highlight); backdrop-filter: blur(5px);
+            max-width: 280px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); font-size: 0.9em; line-height: 1.4;
+        }
+        .lab-instruction h4 { color: var(--highlight); margin-bottom: 8px; text-transform: uppercase; border-bottom: 1px solid #555; padding-bottom: 5px; }
+        .lab-instruction ol { padding-left: 20px; margin: 0; }
+        .close-instruction { position: absolute; top: 5px; right: 10px; cursor: pointer; font-size: 1.2em; color: #aaa; font-weight: bold; transition: 0.2s; }
+        .close-instruction:hover { color: var(--highlight); }
+
+        .audio-player-custom {
+            display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.05); padding: 10px 20px; 
+            border-radius: 30px; border: 1px solid #444; margin: 15px auto; width: fit-content; max-width: 100%;
+        }
+        .audio-player-custom p { margin: 0 0 5px 0; font-size: 0.9em; font-weight: bold; width: 100%; text-align: center; color: #ff80ab; }
+        .audio-player-custom audio { max-width: 250px; outline: none; } 
+
+        /* --- 6. STYLE Ô CHỮ --- */
+        .crossword-container { display: flex; flex-direction: column; align-items: center; margin-top: 20px; position: relative; padding-left: 40px; }
+        .crossword-grid-wrapper { display: flex; flex-direction: column; align-items: flex-start; }
+        .crossword-row { display: flex; margin-bottom: 8px; position: relative; z-index: 2; }
+        .cw-cell {
+            width: var(--cell-size); height: var(--cell-size); border: 1px solid #555; margin: 0 2px;
+            display: flex; justify-content: center; align-items: center; font-weight: bold; text-transform: uppercase; font-size: 1.2em;
+            background: #2a2a4e; color: white; user-select: none; transition: 0.3s; border-radius: 4px; box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+        }
+        .cw-cell.empty { background: transparent; border: none; box-shadow: none; }
+        .cw-cell.key-col { border: 2px solid #ffd700; background: #3e3e1e; box-shadow: 0 0 10px rgba(255, 215, 0, 0.1); }
+        .cw-cell.solved { background: #004d40; color: #a7ffeb; animation: flipIn 0.6s; border-color: #00bfa5; }
+        .cw-cell.key-solved { background: #ffeb3b; color: #000; box-shadow: 0 0 15px #ffeb3b; border-color: #fff; transform: scale(1.1); z-index: 10; }
+        .row-btn {
+            position: absolute; left: -45px; top: 2px; width: 35px; height: 35px; 
+            background: var(--highlight); color: white; border: none; border-radius: 50%; cursor: pointer; font-weight: bold;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.3); transition: 0.2s; display: flex; justify-content: center; align-items: center;
+        }
+        .row-btn.done { background: #555; cursor: default; }
+        .hint-box { margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 8px; width: 100%; text-align: center; min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center;}
+        .input-answer-box { margin-top: 10px; display: none; gap: 10px; flex-wrap: wrap; justify-content: center;}
+        
+        .input-answer-box input {
+            padding: 8px; border-radius: 5px; border: 1px solid #555; background: #222; color: #fff; text-transform: uppercase; font-size: 1.1em; text-align: center;
+        }
+
+        @keyframes flipIn { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+
+        /* HIỆU ỨNG CỘNG ĐIỂM BAY LÊN MÀN HÌNH */
+        .floating-pts {
+            position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 4em; font-weight: bold; color: #00ff00; text-shadow: 0 0 20px #00ff00, 2px 2px 5px #000;
+            z-index: 9999; pointer-events: none; animation: floatUp 1.5s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+            50% { transform: translate(-50%, -60%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -80%) scale(1); }
+        }
+
+        /* --- 7. NEW QUIZ STYLES --- */
+        .quiz-card { background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #333; position: relative; transition: all 0.3s ease; }
+        .quiz-card.error-glow { border: 2px solid #ff4444; box-shadow: 0 0 15px rgba(255,0,0,0.5); }
+        .option-row { background: #2a2a4e; padding: 10px; margin-top: 8px; cursor: pointer; border-radius: 5px; border: 1px solid #444; transition: 0.2s; display: flex; align-items: center; }
+        .option-row:hover { background: #3a3a6e; }
+        .option-row.correct { background: #004d00; border-color: #0f0; }
+        .option-row.wrong { background: #4d0000; border-color: #f00; }
+        .option-circle { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #aaa; margin-right: 10px; flex-shrink: 0; }
+        .option-row.selected .option-circle { background: var(--highlight); border-color: white; }
+        .fill-blank-input { 
+            background: transparent; border: none; border-bottom: 2px solid #aaa; color: cyan; 
+            font-weight: bold; text-align: center; width: 150px; padding: 5px; font-size: 1.1em;
+        }
+        .fill-blank-input:focus { outline: none; border-color: var(--highlight); }
+        .dnd-container { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 15px; flex-wrap: wrap; }
+        .draggable-item {
+            background: #e91e63; color: white; padding: 8px 15px; border-radius: 20px; cursor: grab; font-weight: bold;
+            box-shadow: 0 4px 5px rgba(0,0,0,0.3); transition: 0.2s; margin: 5px; user-select: none;
+        }
+        .drop-zone {
+            width: 150px; height: 100px; border: 2px dashed #aaa; border-radius: 10px;
+            display: flex; justify-content: center; align-items: center; text-align: center;
+            background: rgba(255,255,255,0.05); color: #888; font-size: 0.9em; transition: 0.3s;
+        }
+        .drop-zone.hover { border-color: #00ff00; background: rgba(0,255,0,0.1); color: #fff; }
+        .drop-zone.dropped { border-style: solid; border-color: #00ff00; background: #004d00; color: white; }
+        .tf-container { display: flex; gap: 20px; justify-content: center; margin-top: 15px; }
+        .tf-btn {
+            padding: 10px 30px; border-radius: 8px; border: 2px solid #555; cursor: pointer; font-weight: bold; font-size: 1.1em; transition: 0.2s; background: #333; color: #fff;
+        }
+        .tf-btn.selected-true { background: #2e7d32; border-color: #4caf50; box-shadow: 0 0 10px #4caf50; }
+        .tf-btn.selected-false { background: #c62828; border-color: #ef5350; box-shadow: 0 0 10px #ef5350; }
+        
+        .sort-container { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 15px; padding: 10px; border: 1px dashed #555; border-radius: 8px; }
+        .sortable-item {
+            background: #3f51b5; color: white; padding: 10px 20px; border-radius: 5px; cursor: grab; font-weight: bold; user-select: none; border: 1px solid #7986cb;
+        }
+        .sortable-item.dragging, .draggable-item.dragging { opacity: 0.5; transform: scale(1.05); }
+        
+        .feedback-msg { margin-top: 15px; padding: 10px; border-radius: 8px; font-weight: bold; text-align: center; font-size: 1.1em; animation: fadeIn 0.5s ease; }
+        .feedback-correct { background: rgba(0, 255, 0, 0.15); color: #00ff00; border: 1px solid #00ff00; }
+        .feedback-wrong { background: rgba(255, 0, 0, 0.15); color: #ff4444; border: 1px solid #ff4444; }
+
+        @keyframes pulseScore {
+            0% { transform: scale(1); color: var(--success); }
+            50% { transform: scale(1.5); color: #ffeb3b; text-shadow: 0 0 20px #ffeb3b; }
+            100% { transform: scale(1); color: var(--success); }
+        }
+        .score-pulse { animation: pulseScore 0.8s ease-out; }
+
+        /* --- SƠ ĐỒ TƯ DUY --- */
+        .mindmap-wrapper { position: relative; padding: 20px; margin-top: 15px; background: rgba(0,0,0,0.2); border-radius: 15px; border: 1px dashed #555; }
+        .mm-center { background: linear-gradient(45deg, #ff007f, #ff8000); color: white; font-size: 1.2em; font-weight: bold; text-align: center; padding: 15px 20px; border-radius: 50px; margin: 0 auto 30px auto; width: fit-content; box-shadow: 0 5px 15px rgba(255,0,127,0.4); position: relative; z-index: 2; }
+
+        /* --- POPUP & MODAL --- */
+        .modal {
+            display: none; position: fixed; z-index: 3000; left: 0; top: 0;
+            width: 100%; height: 100%; overflow: auto;
+            background-color: rgba(0,0,0,0.85); backdrop-filter: blur(5px);
+            animation: fadeIn 0.3s;
+        }
+        .modal-content {
+            background: #1a1a2e; margin: 10% auto; padding: 20px; border: 2px solid var(--highlight);
+            border-radius: 12px; width: 90%; max-width: 600px; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            color: #eaeaea; position: relative;
+        }
+        .eq-question { margin-bottom: 20px; border-bottom: 1px dashed #444; padding-bottom: 15px; }
+        .eq-question h4 { color: #ffff00; margin-bottom: 10px; font-size: 1.1em; line-height: 1.4; }
+        .eq-options label { display: block; padding: 12px 8px; margin: 5px 0; background: rgba(255,255,255,0.05); border-radius: 5px; cursor: pointer; transition: 0.2s; font-size: 1.05em; }
+        .eq-options label:hover { background: rgba(255,255,255,0.15); }
+        .eq-options input { margin-right: 10px; transform: scale(1.2); }
+        
+        .reward-popup {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95); border: 3px solid #ffd700;
+            padding: 20px; border-radius: 15px; z-index: 4000;
+            text-align: center; box-shadow: 0 0 50px rgba(255, 215, 0, 0.8);
+            animation: zoomIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-width: 90%; width: 400px;
+        }
+        .reward-popup img { max-width: 100%; max-height: 300px; border-radius: 10px; border: 2px solid #fff; margin: 10px 0; object-fit: contain; }
+        .close-reward { position: absolute; top: 5px; right: 10px; font-size: 2.5em; color: #fff; cursor: pointer; line-height: 1; }
+        .close-reward:hover { color: #ff0000; }
+
+        .score-popup {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #1a2a6c, #112240, #2b5876);
+            border: 4px solid #00ff00; padding: 30px; border-radius: 20px; z-index: 4000;
+            text-align: center; box-shadow: 0 0 50px rgba(0, 255, 0, 0.8); color: white;
+            animation: zoomIn 0.5s; width: 90%; max-width: 400px;
+        }
+        .score-popup h1 { font-size: 5em; color: #00ff00; margin: 10px 0; text-shadow: 0 0 20px #00ff00; }
+
+        @keyframes zoomIn { from { transform: translate(-50%, -50%) scale(0); } to { transform: translate(-50%, -50%) scale(1); } }
+
+        .app-crop-wrapper { width: 100%; height: 100%; overflow: hidden; position: relative; min-height: 450px; }
+        .app-crop-iframe { width: 125%; height: 100%; border: none; margin-left: -25%; position: absolute; top: 0; left: 0; }
+        .particle { position: absolute; width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 9999; }
+
+        /* --- RESPONSIVE MOBILE --- */
+        @media (max-width: 850px) {
+            body { height: auto; overflow-y: auto; }
+            .main-container { flex-direction: column; height: auto; overflow: visible; padding: 5px;}
+            .panel { overflow: visible !important; margin-bottom: 10px;}
+            .col-left { max-width: 100%; display: flex; flex-wrap: wrap; flex-direction: row; justify-content: space-between; }
+            .col-left h3 { width: 100%; font-size: 1.1em; }
+            .menu-btn { width: 48%; margin: 5px 1%; font-size: 0.9em; padding: 10px; justify-content: center;}
+            .col-center { min-height: auto; flex: none; }
+            .screen { overflow-y: visible !important; min-height: 60vh; }
+            .scroll-content { overflow-y: visible !important; padding-right: 0;}
+            .col-right { max-width: 100%; margin-top: 10px; }
+            .crossword-container { padding-left: 30px; }
+            .cw-cell { width: 30px; height: 30px; font-size: 1em; margin: 0 1px; }
+            .row-btn { left: -35px; width: 28px; height: 28px; font-size: 0.9em; top: 1px; }
+            .intro-board { position: relative; top: 0; right: 0; width: 100%; animation: none; }
+            .floating-video-widget { position: relative; bottom: 0; left: 0; width: 100%; margin-top: 15px; }
+            .input-answer-box { flex-direction: column; width: 100%; align-items: center; }
+            #ansInput, #verticalInput { width: 100% !important; max-width: 250px; margin-bottom: 10px; }
+            
+            /* --- ĐÃ SỬA: ĐIỀU CHỈNH TỶ LỆ CHE KHUNG THÍ NGHIỆM TRÊN ĐIỆN THOẠI --- */
+            .app-crop-wrapper { height: 75vh; min-height: 450px; border-radius: 10px; overflow: hidden; }
+            .app-crop-iframe { width: 165%; margin-left: -65%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- KHAI BÁO CÁC FILE ÂM THANH (DÙNG TRỰC TIẾP SRC ĐỂ KHÔNG BỊ LỖI) -->
+    <!-- Cô nhớ để các file mp3 này chung 1 thư mục với file HTML nhé -->
+    <audio id="sfx-correct" src="tingting.mp3" preload="auto"></audio>
+    <audio id="sfx-wrong" src="sai_roi.mp3" preload="auto"></audio>
+    <audio id="voice-correct" src="giong_dung.mp3" preload="auto"></audio>
+    <audio id="voice-wrong" src="giong_sai.mp3" preload="auto"></audio>
+    
+    <audio id="audio-intro" src="gioi_thieu.mp3" preload="auto"></audio>
+    <audio id="audio-warmup" src="khoi_dong.mp3" preload="auto"></audio>
+    <audio id="audio-chot-khoi-dong" src="chot_khoi_dong.mp3" preload="auto"></audio>
+    <audio id="audio-lab" src="thi_nghiem_ao.mp3" preload="auto"></audio>
+    <audio id="audio-quiz" src="luyen_tap.mp3" preload="auto"></audio>
+    <audio id="audio-chot-luyen-tap" src="chot_luyen_tap.mp3" preload="auto"></audio>
+    <audio id="audio-summary" src="củng cố.mp3" preload="auto"></audio>
+    <audio id="audio-extend" src="mo_rong.mp3" preload="auto"></audio>
+    <audio id="audio-bye" src="chao_tam_biet.mp3" preload="auto"></audio>
+
+    <!-- MÀN HÌNH ĐĂNG NHẬP (Ép học sinh tương tác để mở khóa âm thanh) -->
+    <div id="login-overlay">
+        <div class="login-box">
+            <i class="fa-solid fa-atom"></i>
+            <h2>LỚP HỌC CÔ THÙY</h2>
+            <p>Bài giảng: Kim Loại Kiềm</p>
+            <input type="text" id="login-name" placeholder="Họ và tên em...">
+            <input type="text" id="login-class" placeholder="Lớp (VD: 12A1)...">
+            <button onclick="startApp()"><i class="fa-solid fa-play"></i> BẮT ĐẦU VÀO HỌC</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- CỘT TRÁI: MENU -->
+        <div class="panel col-left">
+            <h3 style="text-align: center; color: var(--highlight); margin-bottom: 20px;">
+                <i class="fa-solid fa-bars"></i> MENU
+            </h3>
+            <div class="menu-btn active" onclick="switchScreen('intro')" id="btn-intro"><i class="fa-solid fa-home menu-icon"></i>Giới thiệu</div>
+            <div class="menu-btn" onclick="switchScreen('warmup')" id="btn-warmup"><i class="fa-solid fa-puzzle-piece menu-icon"></i>Khởi động</div>
+            <div class="menu-btn" onclick="switchScreen('lab')" id="btn-lab"><i class="fa-solid fa-flask menu-icon"></i>TN ảo</div>
+            <div class="menu-btn" onclick="switchScreen('quiz')" id="btn-quiz"><i class="fa-solid fa-graduation-cap menu-icon"></i>Luyện tập</div>
+            <div class="menu-btn" onclick="switchScreen('summary')" id="btn-summary"><i class="fa-solid fa-sitemap menu-icon"></i>Củng cố</div>
+            <div class="menu-btn" onclick="switchScreen('extend')" id="btn-extend"><i class="fa-solid fa-book-open menu-icon"></i>Mở rộng</div>
+        </div>
+
+        <!-- CỘT GIỮA: NỘI DUNG CHÍNH -->
+        <div class="panel col-center">
+            
+            <!-- 1. INTRO -->
+            <div id="intro" class="screen active scroll-content">
+                <h1 style="text-align: center; margin: 20px 0; color: yellow; text-shadow: 0 0 10px #ff0; font-size: 1.8em;">KIM LOẠI KIỀM TÁC DỤNG VỚI NƯỚC</h1>
+                <p style="text-align: center; font-size: 1.1em; margin-bottom: 20px; color: #ccc;">Bài giảng E-Learning tích hợp thí nghiệm mô phỏng.</p>
+                
+                <div style="text-align: center;">
+                    <i class="fa-solid fa-atom fa-spin" style="font-size: 100px; color: cyan; opacity: 0.8; margin: 20px;"></i>
+                </div>
+
+                <div style="text-align: center; margin-top: 30px;">
+                    <button class="btn-action" style="width: auto; padding: 15px 40px; font-size: 1.2em; border-radius: 30px;" onclick="switchScreen('warmup')">
+                        Bắt đầu Khởi động <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Ô CHỮ KHỞI ĐỘNG -->
+            <div id="warmup" class="screen scroll-content">
+                <h2>KHỞI ĐỘNG: BÍ ẨN HÓA HỌC</h2>
+                
+                <div style="text-align: center;">
+                    <div class="audio-player-custom">
+                        <p><i class="fa-solid fa-microphone"></i> Lời dẫn từ Cô Thùy</p>
+                        <!-- Giao diện Audio Player ảo cho đẹp mắt, thực tế audio đã chạy ngầm -->
+                        <div style="color: #00ff00; font-size: 0.8em; margin-top: 5px;"><i class="fa-solid fa-volume-high"></i> Đang phát âm thanh...</div>
+                    </div>
+                </div>
+
+                <p style="text-align: center; color: #ccc; font-size: 0.9em; padding: 0 10px; margin-top:10px;">Tìm từ khóa hàng dọc màu vàng gồm 6 chữ cái.</p>
+                <div class="crossword-container">
+                    <div class="crossword-grid-wrapper" id="crosswordGrid"></div>
+                </div>
+                
+                <div class="hint-box">
+                    <p id="hintText" style="font-style: italic; color: cyan; font-size: 1.1em;">Bấm vào số thứ tự hàng ngang để hiện câu hỏi.</p>
+                    <p id="feedbackText" style="margin-top: 10px; font-weight: bold; font-size: 1.2em;"></p>
+                    
+                    <div class="input-answer-box" id="inputArea">
+                        <input type="text" id="ansInput" placeholder="Nhập đáp án (Không dấu)...">
+                        <button onclick="checkRow()" class="btn-action" style="width: auto; margin-top: 0; padding: 8px 20px;">Kiểm tra</button>
+                    </div>
+                    
+                    <!-- Nút giải từ khóa dọc -->
+                    <div style="text-align: center; margin-top: 20px; width: 100%;">
+                        <button class="btn-action" style="width: auto; background: #8e24aa; padding: 10px 20px; font-size: 1em; margin: 0 auto; border-radius: 20px;" onclick="showVerticalInput()">
+                            <i class="fa-solid fa-key"></i> Đoán luôn từ khóa hàng dọc
+                        </button>
+                    </div>
+
+                    <div id="verticalQuestionArea" style="display:none; width: 100%; flex-direction: column; align-items: center; animation: fadeIn 0.5s; margin-top: 20px; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 10px; border: 1px dashed #ffd700;">
+                        <h3 style="color: yellow; margin-bottom: 10px; font-size: 1.2em; text-align: center;">Thử thách Cuối cùng!</h3>
+                        <p style="color: #fff; margin-bottom: 15px; text-align: center;">Từ khóa hàng dọc (6 chữ cái) là gì?</p>
+                        <div class="input-answer-box" style="display:flex; flex-direction: row;">
+                            <input type="text" id="verticalInput" placeholder="Nhập từ khóa...">
+                            <button onclick="checkVerticalKeyword()" class="btn-action" style="width: auto; margin-top: 0; padding: 8px 20px; background: #ffd700; color: #000;">Trả lời</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="keyWordReveal" style="text-align: center; margin-top: 20px; display: none;">
+                    <h3 style="color: yellow; animation: blink 1s infinite; font-size: 2.2em; text-shadow: 0 0 20px orange;">TỪ KHÓA: DẦU HỎA</h3>
+                    <p style="color: #00ff00; font-size: 1.2em; margin-top: 10px; font-weight: bold;">Hoàn thành xuất sắc! (+4 Điểm)</p>
+                </div>
+                
+                <!-- POPUP ẢNH BÌNH DẦU HỎA -->
+                <div id="warmup-reward-popup" class="reward-popup">
+                    <span class="close-reward" onclick="this.parentElement.style.display='none'">&times;</span>
+                    <h3 style="color: yellow; text-shadow: 2px 2px 4px #000; font-size: 1.4em;">CHÚC MỪNG!</h3>
+                    <div class="reward-content">
+                        <!-- Đã sửa lại tên file chuẩn xác theo ảnh cô tải lên -->
+                        <img id="reward-img-display" src="binh_dung_dau_hoa.png" alt="Bình dầu hỏa" onerror="this.src='https://placehold.co/300x300/333/FFF?text=Hinh+Anh+Dau+Hoa'">
+                        <p style="margin-top:15px; color: #fff; font-weight:bold; font-size:1.1em;">Kim loại kiềm được bảo quản chìm trong dầu hỏa.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. LAB -->
+            <div id="lab" class="screen">
+                <div class="lab-header">
+                    <button onclick="switchScreen('intro')" class="lab-back-btn"><i class="fa-solid fa-bars"></i> Menu</button>
+                </div>
+                <div class="lab-instruction" id="labInstruction">
+                    <span class="close-instruction" onclick="closeInstruction()">&times;</span>
+                    <h4><i class="fa-solid fa-flask"></i> Hướng dẫn</h4>
+                    <p style="color:#00e5ff; font-size:0.85em; margin-bottom:5px; border-bottom:1px dashed #555; padding-bottom:5px;"><i class="fa-solid fa-headphones"></i> Đang phát âm thanh hướng dẫn...</p>
+                    <ol style="font-size: 0.9em; margin-top:10px;">
+                        <li>Kích vào bình nước + phenolphtalein, quan sát màu.</li>
+                        <li>Kích vào kim loại tương ứng và quan sát.</li>
+                    </ol>
+                    <button style="width:100%; margin-top:15px; background:#e94560; border:none; padding:8px; border-radius:5px; color:#fff; font-weight:bold; cursor:pointer;" onclick="closeInstruction()">Đã hiểu (Tắt hướng dẫn)</button>
+                </div>
+                <div class="app-crop-wrapper">
+                    <iframe class="app-crop-iframe" src="https://khamphatinhchathoahockimloaikiem.netlify.app/" allow="autoplay; fullscreen; clipboard-write" title="Mô phỏng Kim loại kiềm"></iframe>
+                </div>
+            </div>
+
+            <!-- 4. QUIZ (LUYỆN TẬP) -->
+            <div id="quiz" class="screen scroll-content">
+                <h2>LUYỆN TẬP CỦNG CỐ</h2>
+                <div style="text-align: center;">
+                    <div class="audio-player-custom">
+                        <p><i class="fa-solid fa-microphone"></i> Lời dẫn từ Cô Thùy</p>
+                        <div style="color: #00ff00; font-size: 0.8em; margin-top: 5px;"><i class="fa-solid fa-volume-high"></i> Đang phát âm thanh...</div>
+                    </div>
+                </div>
+
+                <div id="quiz-content"></div>
+                
+                <div style="text-align: center; margin: 20px 0;">
+                    <!-- KHU VỰC BÁO LỖI -->
+                    <div id="quiz-error-msg"></div>
+                    
+                    <button id="btnSubmitQuiz" class="btn-action" style="width: auto; background: orange; padding: 15px 40px; font-size: 1.2em; border-radius: 30px;" onclick="submitQuiz()">
+                        <i class="fa-solid fa-paper-plane"></i> NỘP BÀI TẬP
+                    </button>
+                </div>
+            </div>
+
+            <!-- SUMMARY (CỦNG CỐ - SĐTD) -->
+            <div id="summary" class="screen scroll-content">
+                <h2>SƠ ĐỒ TƯ DUY TỔNG KẾT</h2>
+                <div style="text-align: center;">
+                    <div class="audio-player-custom">
+                        <p><i class="fa-solid fa-microphone"></i> Lời dẫn từ Cô Thùy</p>
+                        <div style="color: #00ff00; font-size: 0.8em; margin-top: 5px;"><i class="fa-solid fa-volume-high"></i> Đang phát âm thanh...</div>
+                    </div>
+                </div>
+                
+                <!-- SƠ ĐỒ TƯ DUY HÌNH ẢNH -->
+                <div style="text-align: center; margin-top: 15px; padding-bottom: 20px;">
+                    <div style="position: relative; display: inline-block; width: 100%; max-width: 800px;">
+                        <!-- Đã đổi đuôi file thành So_do_tu_duy.png -->
+                        <img id="summary-mindmap-img" src="So_do_tu_duy.png" alt="Sơ đồ tư duy" style="width: 100%; border-radius: 12px; box-shadow: 0 8px 25px rgba(0,0,0,0.5); border: 2px solid var(--highlight);" onerror="this.src='https://placehold.co/800x400/333/FFF?text=Hinh+Anh+So+Do+Tu+Duy'">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. EXTEND (MỞ RỘNG) -->
+            <div id="extend" class="screen scroll-content">
+                <h2>KIẾN THỨC MỞ RỘNG</h2>
+                
+                <div style="text-align: center;">
+                    <div class="audio-player-custom">
+                        <p><i class="fa-solid fa-microphone"></i> Lời dẫn từ Cô Thùy</p>
+                        <div style="color: #00ff00; font-size: 0.8em; margin-top: 5px;"><i class="fa-solid fa-volume-high"></i> Đang phát âm thanh...</div>
+                    </div>
+                </div>
+
+                <div style="line-height: 1.6; padding: 10px; font-size: 1em; margin-top: 15px;">
+                    <div style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #e91e63;">
+                        <h3 style="color: #f48fb1; border: none; text-align: left; margin-bottom: 5px;"><i class="fa-solid fa-fire"></i> An toàn phòng cháy</h3>
+                        <p>Tuyệt đối không dùng nước dập cháy kim loại kiềm vì sinh ra khí H<sub>2</sub> gây nổ. Dùng cát khô.</p>
+                    </div>
+                    <div style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid #2196f3;">
+                        <h3 style="color: #90caf9; border: none; text-align: left; margin-bottom: 5px;"><i class="fa-solid fa-flask"></i> Bảo quản</h3>
+                        <p>- Na, K...: Ngâm chìm trong <strong>DẦU HỎA</strong>.</p>
+                        <p style="margin-top:5px; border-top: 1px dashed #555; padding-top: 5px;"><strong style="color: #ffd54f;">* Lưu ý Lithium (Li):</strong> Rất nhẹ nên nổi trên dầu hỏa. Phải bảo quản trong <strong>KHÍ TRƠ</strong> (Argon) hoặc phủ Vaseline.</p>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin: 20px 0;">
+                    <button id="btn-open-extend" class="btn-action" style="width: auto; background: #e91e63; padding: 15px 30px; font-size: 1.1em; border-radius: 30px;" onclick="openExtendQuiz()">
+                        <i class="fa-solid fa-gamepad"></i> Làm Bài Thử Thách Mở Rộng
+                    </button>
+                </div>
+            </div>
+            
+            <!-- POPUP ĐIỂM SỐ KHI NỘP BÀI LUYỆN TẬP -->
+            <div id="score-popup-modal" class="modal">
+                <div class="score-popup">
+                    <h2 style="color: white; border-bottom: 1px dashed #0f0; padding-bottom: 10px;">HOÀN THÀNH LUYỆN TẬP</h2>
+                    <p style="font-size: 1.2em; margin-top: 15px;">Điểm phần này của em là:</p>
+                    <h1 id="final-score-text">10</h1>
+                    <p id="final-correct-count" style="color: cyan; margin-bottom: 20px;">Số câu đúng: 5/5</p>
+                    <p style="color: #ccc; font-size: 0.9em; margin-bottom: 20px;">(Điểm đã được cộng dồn vào bảng tổng)</p>
+                    <button class="btn-action" style="background: #e91e63;" onclick="document.getElementById('score-popup-modal').style.display='none'">Đóng & Xem đáp án chi tiết</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CỘT PHẢI (THÔNG TIN HS) -->
+        <div class="panel col-right">
+            <h3 style="text-align: center; color: white; border-bottom: 1px solid #444; padding-bottom: 10px; font-size: 1.1em;">
+                <i class="fa-solid fa-user-graduate"></i> THÔNG TIN
+            </h3>
+            <div style="text-align: center; margin-top: 15px;">
+                <p style="color: #aaa; font-size: 0.85em; margin-bottom: 5px;">Học sinh</p>
+                <h4 id="display-student-name" style="color: #00e5ff; font-size: 1.2em; margin-bottom: 10px;">-</h4>
+                <p style="color: #aaa; font-size: 0.85em; margin-bottom: 5px;">Lớp</p>
+                <h4 id="display-student-class" style="color: #ffeb3b; font-size: 1.2em;">-</h4>
+            </div>
+
+            <hr style="margin: 20px 0; border-color: #444;">
+            <div style="text-align: center;">
+                <h1 id="scoreDisplay" style="font-size: 3.5em; color: var(--success); margin: 0; line-height: 1; transition: 0.3s;">0</h1>
+                <p style="color: #aaa; font-size: 0.8em; margin-top: 5px;">ĐIỂM SỐ TỔNG</p>
+                <div id="rankBadge" class="rank-badge" style="font-size: 1em;"></div>
+            </div>
+
+            <!-- SEND SCORE -->
+            <button id="btnSendScore" class="btn-action" style="margin-top: 25px; background: #00796b; padding: 15px;" onclick="sendScoreToTeacher()" disabled>
+                <i class="fa-solid fa-paper-plane"></i> GỬI KẾT QUẢ CHO CÔ
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL QUIZ MỞ RỘNG -->
+    <div id="extendQuizModal" class="modal">
+        <div class="modal-content">
+            <span class="close-intro-board" onclick="document.getElementById('extendQuizModal').style.display='none'">&times;</span>
+            <h2 style="color: #e91e63; text-align: center; border-bottom: 2px solid #555; padding-bottom: 10px; margin-bottom: 15px; font-size: 1.2em;">
+                <i class="fa-solid fa-fire"></i> THỬ THÁCH MỞ RỘNG
+            </h2>
+            <div id="extend-quiz-body" style="font-size: 0.95em; max-height: 60vh; overflow-y: auto; padding-right: 5px;">
+                <!-- Nội dung câu hỏi render vào đây -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn-finish-ex" style="font-size: 1.1em; background: #00ff00; color: #000;" onclick="checkExtendQuiz()">Hoàn thành Thử thách</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT -->
+    <script>
+        /* --- 1. BIẾN TOÀN CỤC & INIT --- */
+        let currentScore = 0;
+        let quizSubmitted = false;
+        let activeRowIndex = -1;
+        let dragSrcEl = null;
+        let studentNameStr = "";
+        let studentClassStr = "";
+
+        const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbzfD9eVWx76N45aa9GKzpIsucKTfMRv405lWDeplmQlUl4xRH00MHTD_0imS4jB_nyP2A/exec"; 
+
+        /* --- HÀM BẮT ĐẦU (LOGIN) --- */
+        function startApp() {
+            let n = document.getElementById('login-name').value.trim();
+            let c = document.getElementById('login-class').value.trim();
+            if(!n || !c) { alert("Em hãy nhập đầy đủ Họ Tên và Lớp nhé!"); return; }
+            
+            studentNameStr = n;
+            studentClassStr = c;
+            document.getElementById('display-student-name').innerText = n;
+            document.getElementById('display-student-class').innerText = c;
+            
+            // Mở khóa Gửi bài
+            document.getElementById('btnSendScore').disabled = false;
+
+            // Ẩn bảng login
+            document.getElementById('login-overlay').style.display = 'none';
+            
+            // Kích hoạt âm thanh giới thiệu
+            let introAudio = document.getElementById('audio-intro');
+            if(introAudio) { introAudio.currentTime = 0; introAudio.play().catch(e=>console.log(e)); }
+        }
+
+        /* --- 2. GỬI ĐIỂM --- */
+        function sendScoreToTeacher() {
+            if(!studentNameStr || !studentClassStr) { alert("Lỗi thông tin học sinh!"); return; }
+            
+            const payload = { timestamp: new Date().toISOString(), studentName: studentNameStr, studentClass: studentClassStr, score: currentScore, note: "Hoàn thành bài học" };
+
+            const btn = document.getElementById('btnSendScore');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang gửi...'; btn.disabled = true;
+
+            fetch(GOOGLE_SHEET_WEBAPP_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+            }).then(() => {
+                alert(`Chúc mừng ${studentNameStr}!\nKết quả ${currentScore} điểm đã được gửi cho Cô Thùy.`);
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Đã gửi thành công';
+            }).catch(e => { 
+                alert("Lỗi mạng. Vui lòng kiểm tra lại kết nối và gửi lại."); 
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Gửi lại'; btn.disabled = false; 
+            });
+        }
+
+        /* --- 3. ÂM THANH HIỆU ỨNG TỐI ƯU 100% --- */
+        function phatAmThanh(trangThai) {
+            let eff = document.getElementById(trangThai === "dung" ? 'sfx-correct' : 'sfx-wrong');
+            let voi = document.getElementById(trangThai === "dung" ? 'voice-correct' : 'voice-wrong');
+            if(eff) { eff.currentTime = 0; eff.volume = 0.8; eff.play().catch(e=>{}); }
+            if(trangThai === "dung") fireworksEffect();
+            setTimeout(() => { if(voi) { voi.currentTime = 0; voi.play().catch(e=>{}); } }, 600); 
+        }
+
+        /* --- HIỆU ỨNG ĐIỂM BAY LÊN --- */
+        function showFloatingPoints(pts) {
+            let floating = document.createElement('div');
+            floating.className = 'floating-pts';
+            floating.innerHTML = `+${pts} Điểm <i class="fa-solid fa-star"></i>`;
+            document.body.appendChild(floating);
+            setTimeout(() => floating.remove(), 1500);
+        }
+
+        /* --- 4. HÀM CỘNG ĐIỂM CHUẨN --- */
+        function addScore(points) {
+            currentScore += points;
+            let sd = document.getElementById('scoreDisplay');
+            sd.innerText = currentScore;
+            
+            // Hiệu ứng chớp sáng
+            sd.classList.remove('score-pulse');
+            void sd.offsetWidth; 
+            sd.classList.add('score-pulse');
+
+            const b = document.getElementById('rankBadge'); 
+            if (currentScore >= 12) b.innerHTML = `<i class="fa-solid fa-crown" style="color:yellow;"></i><br><span style="color:#0f0">NHÀ HÓA HỌC TÀI BA</span>`;
+            else if (currentScore >= 6) b.innerHTML = `<i class="fa-solid fa-star" style="color:cyan;"></i><br><span style="color:cyan">HỌC SINH GIỎI</span>`;
+            else b.innerHTML = `<span style="color:#aaa;">Cố gắng hơn nhé!</span>`;
+        }
+
+        /* --- 5. FIREWORKS --- */
+        function fireworksEffect() {
+            const container = document.body;
+            const colors = ['#ff0', '#0f0', '#0ff', '#f0f', '#fff'];
+            for (let i = 0; i < 30; i++) {
+                const p = document.createElement('div'); p.className = 'particle'; p.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                p.style.left = (window.innerWidth / 2) + 'px'; p.style.top = (window.innerHeight / 2) + 'px'; container.appendChild(p);
+                const angle = Math.random() * Math.PI * 2; const velocity = 2 + Math.random() * 5;
+                const tx = Math.cos(angle) * velocity * 20; const ty = Math.sin(angle) * velocity * 20; 
+                p.animate([{ transform: `translate(0,0) scale(1)`, opacity: 1 }, { transform: `translate(${tx}px, ${ty}px) scale(0)`, opacity: 0 }], { duration: 800 + Math.random() * 500, fill: 'forwards' }).onfinish = () => p.remove();
+            }
+        }
+
+        /* --- 6. DATA KHỞI ĐỘNG VÀ LUYỆN TẬP --- */
+        const cwData = [
+            { word: "DAO", hint: "Cắt kim loại kiềm bằng vật dụng gì?", keyIndex: 0 },
+            { word: "POTASSIUM", hint: "Đốt cho ngọn lửa màu tím?", keyIndex: 3 },
+            { word: "RUBIDIUM", hint: "Tên IUPAC của Rb?", keyIndex: 1 },
+            { word: "HYDROGEN", hint: "Khí nhẹ hơn không khí 14,5 lần?", keyIndex: 0 },
+            { word: "SODIUM", hint: "Đốt cho ngọn lửa vàng?", keyIndex: 1 },
+            { word: "CAESIUM", hint: "Dùng làm tế bào quang điện?", keyIndex: 1 }
+        ];
+
+        const quizData = [
+            { type: 'fill_blank', q: "Kim loại kiềm + Nước giải phóng khí gì? (Ghi CTHH)", correct: "H2" },
+            { type: 'drag_drop', q: "Màu dung dịch sau phản ứng Na + Nước + Phenolphthalein?", options: ["Xanh", "Hồng", "Vàng"], correct: "Hồng" },
+            { type: 'situation', q: "Sản phẩm của K + H2O là gì?", options: ["K2O + H2", "KOH + H2", "K2O + H2O"], correct: 1 },
+            { type: 'sort', q: "Xếp kim loại kiềm theo tính khử tăng dần:", correct: ["Li", "Na", "K", "Rb", "Cs"] },
+            { type: 'true_false', q: "ĐÚNG/SAI: Na chìm xuống đáy cốc nước.", correct: false }
+        ];
+        let userAnswers = new Array(quizData.length).fill(""); 
+
+        const extendQuizData = [
+            { q: "Không dùng nước dập cháy kim loại kiềm vì?", options: ["Nước làm nóng hơn", "Sinh khí H2 nổ", "Không tắt được lửa"], correct: 1 },
+            { q: "Bảo quản Na, K trong dung môi nào?", options: ["Nước cất", "Rượu", "Dầu hỏa"], correct: 2 },
+            { q: "Tại sao không ngâm Lithium trong dầu hỏa?", options: ["Tác dụng với dầu", "Nặng hơn dầu", "Nhẹ hơn dầu, nổi lên"], correct: 2 },
+            { q: "Cách bảo quản Lithium?", options: ["Khí trơ / Vaseline", "Nước muối", "Cồn"], correct: 0 },
+            { q: "Sản phẩm phản ứng (Na+H2O) có môi trường gì?", options: ["Axit", "Trung tính", "Kiềm"], correct: 2 }
+        ];
+        
+        window.extendQuizAnswers = new Array(extendQuizData.length).fill(null);
+
+        /* --- 7. CHUYỂN MÀN HÌNH TỰ ĐỘNG PHÁT ÂM THANH --- */
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            document.querySelectorAll('.menu-btn').forEach(btn => { btn.classList.remove('active'); if(btn.id === `btn-${screenId}`) btn.classList.add('active'); });
+            document.getElementById('labInstruction').style.display = (screenId === 'lab') ? 'block' : 'none';
+            
+            // Dừng tất cả audio đang chạy
+            ['audio-lab', 'audio-quiz', 'audio-intro', 'audio-warmup', 'audio-extend', 'audio-bye', 'audio-chot-khoi-dong', 'audio-chot-luyen-tap', 'audio-summary'].forEach(id => {
+                let el = document.getElementById(id); if(el) { el.pause(); el.currentTime = 0; }
+            });
+
+            // Play audio tương ứng của màn hình mới
+            let targetAudio = document.getElementById(`audio-${screenId}`); 
+            if(targetAudio) { targetAudio.currentTime = 0; targetAudio.play().catch(e=>{}); }
+        }
+        
+        // NÚT TẮT HƯỚNG DẪN THÍ NGHIỆM ĐỒNG THỜI DỪNG ÂM THANH
+        function closeInstruction() {
+            document.getElementById('labInstruction').style.display = 'none';
+            let a = document.getElementById('audio-lab');
+            if(a) { a.pause(); a.currentTime = 0; } 
+        }
+
+        /* --- 8. Ô CHỮ --- */
+        function renderCrossword() {
+            const grid = document.getElementById('crosswordGrid'); grid.innerHTML = '';
+            cwData.forEach((row, rIdx) => {
+                const rowDiv = document.createElement('div'); rowDiv.className = 'crossword-row'; rowDiv.id = `cw-row-${rIdx}`;
+                const btn = document.createElement('button'); btn.className = 'row-btn'; btn.innerText = rIdx+1; btn.onclick = ()=>activateRow(rIdx); rowDiv.appendChild(btn);
+                for(let i=0; i < 3 - row.keyIndex; i++) { let e = document.createElement('div'); e.className = 'cw-cell empty'; rowDiv.appendChild(e); }
+                row.word.split('').forEach((c, cIdx) => {
+                    let cell = document.createElement('div'); cell.className = 'cw-cell';
+                    if (cIdx === row.keyIndex) cell.classList.add('key-col');
+                    cell.dataset.char = c; rowDiv.appendChild(cell);
+                });
+                grid.appendChild(rowDiv);
+            });
+        }
+        function activateRow(idx) {
+            if (document.querySelector(`#cw-row-${idx} .row-btn`).classList.contains('done')) return;
+            activeRowIndex = idx;
+            document.getElementById('hintText').innerHTML = `<strong style="color:yellow">Hàng ${idx+1}:</strong> ${cwData[idx].hint}`;
+            document.getElementById('feedbackText').innerHTML = ''; 
+            document.getElementById('inputArea').style.display = 'flex'; 
+            document.getElementById('ansInput').value = ''; document.getElementById('ansInput').focus();
+        }
+        function checkRow() {
+            if (activeRowIndex === -1) return;
+            const val = document.getElementById('ansInput').value.toUpperCase().trim();
+            const correct = cwData[activeRowIndex].word;
+            if (val.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/Đ/g,"D") === correct) {
+                const r = document.getElementById(`cw-row-${activeRowIndex}`);
+                r.querySelectorAll('.cw-cell:not(.empty)').forEach(c => { c.innerText = c.dataset.char; c.classList.add('solved'); if (c.classList.contains('key-col')) c.classList.add('key-solved'); });
+                r.querySelector('.row-btn').classList.add('done'); 
+                
+                addScore(1); 
+                showFloatingPoints(1);
+                activeRowIndex = -1;
+                
+                document.getElementById('feedbackText').innerHTML = `<span style="color:#0f0"><i class="fa-solid fa-check"></i> Tuyệt vời! Đáp án đúng. <strong>(+1 Điểm)</strong></span>`;
+                document.getElementById('inputArea').style.display = 'none'; 
+                phatAmThanh('dung');
+                
+                if(document.querySelectorAll('.row-btn.done').length === cwData.length) { 
+                    setTimeout(()=>{ document.getElementById('hintText').innerHTML = ''; document.getElementById('feedbackText').innerHTML=''; document.getElementById('inputArea').style.display = 'none'; document.getElementById('verticalQuestionArea').style.display = 'flex'; }, 1500);
+                }
+            } else { 
+                document.getElementById('feedbackText').innerHTML = `<span style="color:#ff4444"><i class="fa-solid fa-xmark"></i> Sai rồi em nhé! Cố lên.</span>`;
+                phatAmThanh('sai');
+            }
+        }
+        
+        function showVerticalInput() {
+            document.getElementById('verticalQuestionArea').style.display = 'flex';
+            document.getElementById('inputArea').style.display = 'none';
+            document.getElementById('hintText').innerHTML = '';
+            document.getElementById('feedbackText').innerHTML = '';
+            document.getElementById('verticalInput').focus();
+        }
+
+        function checkVerticalKeyword() {
+            const val = document.getElementById('verticalInput').value.toUpperCase().trim();
+            if (val.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/Đ/g,"D").replace(/\s/g,"") === "DAUHOA") {
+                document.getElementById('verticalQuestionArea').style.display = 'none';
+                document.getElementById('keyWordReveal').style.display = 'block';
+                
+                phatAmThanh('dung'); 
+                addScore(4); 
+                showFloatingPoints(4);
+                
+                // HIỆN ẢNH VÀ NHẠC CÙNG LÚC
+                document.getElementById('warmup-reward-popup').style.display='block'; 
+                let a = document.getElementById('audio-chot-khoi-dong');
+                if(a) { a.currentTime = 0; a.play().catch(e=>console.log(e)); }
+
+            } else { 
+                document.getElementById('feedbackText').innerHTML = `<span style="color:#ff4444"><i class="fa-solid fa-xmark"></i> Tiếc quá, chưa phải. Gợi ý: Chất lỏng để ngâm kim loại kiềm.</span>`;
+                phatAmThanh('sai'); 
+            }
+        }
+
+        /* --- 9. QUIZ --- */
+        function renderQuiz() {
+            const c = document.getElementById('quiz-content'); c.innerHTML = '';
+            quizData.forEach((item, idx) => {
+                let html = `<div class="quiz-card" id="q-${idx}"><p style="color:yellow; margin-bottom:10px; font-weight:bold; font-size: 1.1em;">Câu ${idx+1}: ${item.q}</p>`;
+                if(item.type === 'fill_blank') html += `<div style="text-align:center;"><input type="text" class="fill-blank-input" oninput="saveAnswer(${idx}, this.value)"></div>`;
+                else if(item.type === 'drag_drop') {
+                    html += `<div class="dnd-container">${item.options.map(opt => `<div class="draggable-item" draggable="true" ondragstart="dragSortStart(event)" ondragend="dragEnd(event)">${opt}</div>`).join('')}</div>
+                    <div class="dnd-container"><div class="drop-zone" data-idx="${idx}" ondragover="allowDrop(event)" ondrop="dropSingle(event, ${idx})">Thả vào đây</div></div>`;
+                }
+                else if(item.type === 'multiple_choice' || item.type === 'situation') {
+                    html += item.options.map((o,i) => `<div class="option-row" onclick="selectMultiChoice(${idx}, ${i}, this)"><div class="option-circle"></div>${o}</div>`).join('');
+                }
+                else if(item.type === 'sort') {
+                    let arr = [...item.correct].sort(()=>Math.random()-0.5); userAnswers[idx] = arr;
+                    html += `<div class="sort-container" id="sort-container-${idx}">${arr.map(v => `<div class="sortable-item" draggable="true" ondragstart="dragSortStart(event)" ondragover="dragSortOver(event)" ondrop="dropSort(event, ${idx})" data-val="${v}">${v}</div>`).join('')}</div>
+                    <p style="text-align:center; font-size:0.85em; color:#aaa; margin-top:5px;">(Chạm và kéo để đổi vị trí)</p>`;
+                }
+                else if(item.type === 'true_false') {
+                    html += `<div class="tf-container"><button class="tf-btn true" onclick="selectTF(${idx}, true, this)">ĐÚNG</button><button class="tf-btn false" onclick="selectTF(${idx}, false, this)">SAI</button></div>`;
+                }
+                c.innerHTML += html + `</div>`;
+            });
+        }
+        function saveAnswer(i,v) { userAnswers[i]=v; }
+        
+        function allowDrop(e) { e.preventDefault(); e.target.classList.add('hover'); }
+        function dragEnd(e) { dragSrcEl = null; document.querySelectorAll('.drop-zone').forEach(z=>z.classList.remove('hover')); }
+        function dropSingle(e, i) {
+            e.preventDefault(); e.target.classList.remove('hover'); e.target.classList.add('dropped');
+            let val = e.dataTransfer ? e.dataTransfer.getData("text/html") : (dragSrcEl ? dragSrcEl.innerText : "");
+            let temp = document.createElement("div"); temp.innerHTML = val; let textVal = temp.textContent || temp.innerText || "";
+            if(textVal) { e.target.innerHTML = `<strong>${textVal}</strong>`; userAnswers[i] = textVal; }
+        }
+        function dragSortStart(e) { dragSrcEl = e.target; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/html', e.target.innerHTML); setTimeout(()=> e.target.classList.add('dragging'), 0); }
+        function dragSortOver(e) { e.preventDefault(); return false; }
+        function dropSort(e, idx) {
+            e.stopPropagation(); e.preventDefault(); let targetEl = e.target.closest('.sortable-item');
+            if (dragSrcEl && targetEl && dragSrcEl !== targetEl) {
+                let c = document.getElementById(`sort-container-${idx}`); let items = Array.from(c.querySelectorAll('.sortable-item'));
+                let sIdx = items.indexOf(dragSrcEl); let tIdx = items.indexOf(targetEl);
+                if (sIdx < tIdx) c.insertBefore(dragSrcEl, targetEl.nextSibling); else c.insertBefore(dragSrcEl, targetEl);
+                userAnswers[idx] = Array.from(c.querySelectorAll('.sortable-item')).map(i => i.getAttribute('data-val'));
+            }
+            if(dragSrcEl) dragSrcEl.classList.remove('dragging'); return false;
+        }
+        
+        document.addEventListener('touchstart', handleTouchStart, {passive: false}); document.addEventListener('touchmove', handleTouchMove, {passive: false}); document.addEventListener('touchend', handleTouchEnd, {passive: false});
+        let activeTouchElement = null;
+        function handleTouchStart(e) { if(e.target.classList.contains('sortable-item') || e.target.classList.contains('draggable-item')) { activeTouchElement = e.target; dragSrcEl = e.target; e.target.classList.add('dragging'); } }
+        function handleTouchMove(e) { if(!activeTouchElement) return; e.preventDefault(); }
+        function handleTouchEnd(e) {
+            if(!activeTouchElement) return;
+            let touch = e.changedTouches[0]; let endTarget = document.elementFromPoint(touch.clientX, touch.clientY);
+            if(endTarget) {
+                let sortTarget = endTarget.closest('.sortable-item'); let dropZone = endTarget.closest('.drop-zone');
+                if(activeTouchElement.classList.contains('sortable-item') && sortTarget && sortTarget !== activeTouchElement) {
+                    let c = sortTarget.parentElement; let items = Array.from(c.querySelectorAll('.sortable-item'));
+                    let sIdx = items.indexOf(activeTouchElement); let tIdx = items.indexOf(sortTarget);
+                    if (sIdx < tIdx) c.insertBefore(activeTouchElement, sortTarget.nextSibling); else c.insertBefore(activeTouchElement, sortTarget);
+                    let idx = c.id.split('-').pop(); userAnswers[idx] = Array.from(c.querySelectorAll('.sortable-item')).map(i => i.getAttribute('data-val'));
+                } else if(activeTouchElement.classList.contains('draggable-item') && dropZone) {
+                    dropZone.classList.add('dropped'); dropZone.innerHTML = `<strong>${activeTouchElement.innerText}</strong>`;
+                    let idx = dropZone.getAttribute('data-idx'); 
+                    userAnswers[idx] = activeTouchElement.innerText;
+                }
+            }
+            activeTouchElement.classList.remove('dragging'); activeTouchElement = null; dragSrcEl = null;
+        }
+
+        function selectMultiChoice(i, oi, el) { if(quizSubmitted) return; userAnswers[i]=oi; document.getElementById(`q-${i}`).querySelectorAll('.option-row').forEach(r=>r.classList.remove('selected')); el.classList.add('selected'); }
+        function selectTF(i, v, el) { if(quizSubmitted) return; userAnswers[i]=v; let p=document.getElementById(`q-${i}`); p.querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('selected-true','selected-false')); el.classList.add(v?'selected-true':'selected-false'); }
+
+        function getCorrectText(item) {
+            if(item.type === 'fill_blank' || item.type === 'drag_drop') return item.correct;
+            if(item.type === 'multiple_choice' || item.type === 'situation') return item.options[item.correct];
+            if(item.type === 'sort') return item.correct.join(" ➔ ");
+            if(item.type === 'true_false') return item.correct ? "ĐÚNG" : "SAI";
+            return "";
+        }
+
+        // HÀM CHẤM ĐIỂM CHI TIẾT
+        function submitQuiz() {
+            if(quizSubmitted) return;
+            let errBox = document.getElementById('quiz-error-msg'); errBox.innerHTML = '';
+            
+            // Xóa logic chặn lỗi để cho nộp luôn
+            let s = 0; let cauDung = 0;
+            quizData.forEach((item, i) => {
+                let card = document.getElementById(`q-${i}`); let isCorr = false;
+                let ans = userAnswers[i];
+                
+                if(item.type === 'fill_blank') { isCorr = (ans && ans.toString().toUpperCase() === item.correct.toUpperCase()); card.querySelector('input').disabled=true;}
+                else if(item.type === 'drag_drop') { isCorr = (ans === item.correct); }
+                else if(item.type === 'multiple_choice' || item.type === 'situation') { let rows = card.querySelectorAll('.option-row'); if(ans===item.correct){rows[ans].classList.add('correct'); isCorr=true;}else{if(ans!=="" && ans!==null){rows[ans].classList.add('wrong');} rows[item.correct].classList.add('correct');} }
+                else if(item.type === 'sort') { if(JSON.stringify(ans)===JSON.stringify(item.correct)){isCorr=true; document.getElementById(`sort-container-${i}`).style.border="2px solid #0f0";}else{document.getElementById(`sort-container-${i}`).style.border="2px solid #f00";} }
+                else if(item.type === 'true_false') { if(ans===item.correct) isCorr=true; else card.querySelector(item.correct?'.tf-btn.true':'.tf-btn.false').style.border="3px solid #0f0"; }
+                
+                if(isCorr) { s += 2; cauDung++; }
+
+                // HIỆN RÕ ĐÁP ÁN DƯỚI MỖI CÂU NGAY TỨC KHẮC
+                let fb = document.createElement('div');
+                fb.className = isCorr ? 'feedback-msg feedback-correct' : 'feedback-msg feedback-wrong';
+                fb.innerHTML = isCorr ? `<i class="fa-solid fa-check-circle"></i> Chính xác! (+2 điểm)` : `<i class="fa-solid fa-times-circle"></i> Sai rồi! Đáp án: ${getCorrectText(item)}`;
+                card.appendChild(fb);
+            });
+            
+            // CỘNG VÀO ĐIỂM TỔNG KHỞI ĐỘNG VÀ HIỆN HIỆU ỨNG
+            addScore(s); 
+            if(s>0) showFloatingPoints(s);
+            quizSubmitted = true; 
+            
+            document.getElementById('final-score-text').innerText = s;
+            document.getElementById('final-correct-count').innerText = `Số câu đúng: ${cauDung}/${quizData.length}`;
+            document.getElementById('score-popup-modal').style.display = 'block';
+
+            let btn = document.getElementById('btnSubmitQuiz'); btn.innerText = `Đã nộp! Tích lũy: +${s} Điểm`; btn.disabled = true; btn.style.background = "#555";
+            
+            let a = document.getElementById('audio-chot-luyen-tap'); 
+            if(a) { a.currentTime = 0; a.play().catch(e=>{}); }
+        }
+
+        /* --- MỞ RỘNG --- */
+        let extendQuizSubmitted = false;
+
+        window.saveExtendAnswer = function(qIdx, oIdx) {
+            extendQuizAnswers[qIdx] = oIdx;
+        };
+
+        function openExtendQuiz() {
+            let b = document.getElementById('extend-quiz-body'); b.innerHTML = '';
+            extendQuizData.forEach((q, i) => {
+                let html = `<div class="eq-question"><h4>Câu ${i+1}: ${q.q}</h4><div class="eq-options">`;
+                q.options.forEach((opt, oi) => {
+                    html += `<label><input type="radio" name="eq-${i}" value="${oi}" onclick="window.saveExtendAnswer(${i}, ${oi})"> ${opt}</label>`;
+                });
+                b.innerHTML += html + `</div></div>`;
+            });
+            document.getElementById('extendQuizModal').style.display = "block";
+            let ae = document.getElementById('audio-extend'); if(ae) ae.pause();
+        }
+
+        function checkExtendQuiz() {
+            if(extendQuizAnswers.includes(null)) { alert("Hoàn thành cả 5 câu nhé!"); return; }
+            
+            document.getElementById('extendQuizModal').style.display = "none";
+            if(extendQuizSubmitted) return; 
+
+            let s = 0; 
+            extendQuizData.forEach((q, i) => { if(extendQuizAnswers[i] === q.correct) s += 2; });
+            
+            // CỘNG ĐIỂM MỞ RỘNG SAU KHI LÀM XONG
+            addScore(s); 
+            if(s>0) showFloatingPoints(s);
+            extendQuizSubmitted = true;
+            
+            document.getElementById('btn-open-extend').innerText = "Đã hoàn thành! (+"+s+" Điểm)";
+            document.getElementById('btn-open-extend').disabled = true;
+            document.getElementById('btn-open-extend').style.background = "#555";
+
+            setTimeout(() => {
+                let ab = document.getElementById('audio-bye'); if(ab) { ab.currentTime = 0; ab.play().catch(e=>{}); document.getElementById('wrap-audio-bye').scrollIntoView(); }
+            }, 300);
+        }
+
+        // INIT
+        renderCrossword(); renderQuiz();
+    </script>
+</body>
+</html>
